@@ -128,7 +128,7 @@ fun RegistrarReciboScreen(
         Spacer(modifier = Modifier.height(8.dp))
         CampoTexto(
             formState.mantenimiento, { formState = formState.copy(mantenimiento = limpiarMonto(it)) },
-            "IPC (Ajuste)", KeyboardType.Decimal,
+            "mantenimiento", KeyboardType.Decimal,
             imeAction = ImeAction.Done,
             onDone = guardar
         )
