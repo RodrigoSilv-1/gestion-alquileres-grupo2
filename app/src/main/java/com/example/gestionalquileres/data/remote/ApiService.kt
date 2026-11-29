@@ -86,7 +86,6 @@ interface ApiService {
 
 
     // --- UNIDADES ALQUILABLES ---
-    // Nota: Si tu tabla en Supabase se llama "unidades_alquilables", cambia "unidades" por "unidades_alquilables"
     @GET("unidades")
     suspend fun obtenerUnidadesPorInmueble(
         @Query("inmuebleId") inmuebleIdFiltro: String // Pasar como: "eq.$inmuebleId"
