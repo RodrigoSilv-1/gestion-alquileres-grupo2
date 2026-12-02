@@ -30,35 +30,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.gestionalquileres.BuildConfig
-import com.example.gestionalquileres.data.chat.GeminiAsistenteService
 import com.example.gestionalquileres.domain.model.MensajeAsistente
 import com.example.gestionalquileres.ui.common.AppTopBar
 
 @Composable
 fun AsistenteScreen(
+    viewModel: AsistenteViewModel,
     onVolver: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val geminiService = remember {
-        GeminiAsistenteService(apiKey = BuildConfig.GEMINI_API_KEY)
-    }
-    val viewModel: AsistenteViewModel = viewModel(
-        factory = object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return AsistenteViewModel(geminiService) as T
-            }
-        }
-    )
-
     val uiState by viewModel.uiState.collectAsState()
     val listState = rememberLazyListState()
 
@@ -91,7 +74,10 @@ fun AsistenteScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(uiState.mensajes, key = { it.id }) { mensaje ->
+                items(
+                    items = uiState.mensajes,
+                    key = { "${it.id}_${it.esUsuario}" }
+                ) { mensaje ->
                     BurbujaMensaje(mensaje = mensaje)
                 }
             }

@@ -1,74 +1,95 @@
 package com.example.gestionalquileres.ui.asistente
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.gestionalquileres.data.chat.GeminiAsistenteService
-import com.example.gestionalquileres.domain.model.AsistenteLocalEngine
+import com.example.gestionalquileres.domain.model.AsistenteUiState
 import com.example.gestionalquileres.domain.model.MensajeAsistente
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class AsistenteUiState(
-    val mensajes: List<MensajeAsistente> = listOf(
-        MensajeAsistente(
-            id = 1L,
-            texto = "¡Hola! Soy tu asistente con IA para gestión de alquileres. Escríbeme una consulta o elige una sugerencia.",
-            esUsuario = false
-        )
-    ),
-    val entrada: String = "",
-    val cargando: Boolean = false,
-    val sugerencias: List<String> = AsistenteLocalEngine.preguntasSugeridas
-)
-
 class AsistenteViewModel(
-    private val geminiService: GeminiAsistenteService = GeminiAsistenteService(apiKey = "")
+    private val geminiService: GeminiAsistenteService
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(AsistenteUiState())
-    val uiState: StateFlow<AsistenteUiState> = _uiState.asStateFlow()
+    private val _estadoLocal = MutableStateFlow(EstadoEntradaAsistente())
 
-    private var siguienteId = 2L
+    val uiState: StateFlow<AsistenteUiState> = combine(
+        AsistenteHistorialStore.mensajes,
+        _estadoLocal
+    ) { mensajes, local ->
+        AsistenteUiState(
+            mensajes = mensajes,
+            entrada = local.entrada,
+            cargando = local.cargando
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = AsistenteUiState(mensajes = AsistenteHistorialStore.mensajes.value)
+    )
+
+    private var siguienteId: Long
+        get() = ((AsistenteHistorialStore.mensajes.value.maxOfOrNull { it.id } ?: 1L) + 1L)
+        set(_) {}
 
     fun actualizarEntrada(texto: String) {
-        _uiState.update { it.copy(entrada = texto) }
+        _estadoLocal.update { it.copy(entrada = texto) }
     }
 
     fun enviarMensaje(textoPersonalizado: String? = null) {
-        val textoAEnviar = (textoPersonalizado ?: _uiState.value.entrada).trim()
-        if (textoAEnviar.isEmpty() || _uiState.value.cargando) return
+        val textoAEnviar = (textoPersonalizado ?: uiState.value.entrada).trim()
+        if (textoAEnviar.isEmpty() || uiState.value.cargando) return
 
-        val idUsuario = siguienteId++
-        _uiState.update { estado ->
-            estado.copy(
-                mensajes = estado.mensajes + MensajeAsistente(
-                    id = idUsuario,
-                    texto = textoAEnviar,
-                    esUsuario = true
-                ),
-                entrada = if (textoPersonalizado == null) "" else estado.entrada,
+        val nuevoMensajeUsuario = MensajeAsistente(
+            id = siguienteId,
+            texto = textoAEnviar,
+            esUsuario = true
+        )
+
+        AsistenteHistorialStore.agregarMensaje(nuevoMensajeUsuario)
+        val historialParaEnviar = AsistenteHistorialStore.mensajes.value
+
+        _estadoLocal.update { local ->
+            local.copy(
+                entrada = if (textoPersonalizado == null) "" else local.entrada,
                 cargando = true
             )
         }
 
         viewModelScope.launch {
-            val respuesta = geminiService.generarRespuesta(textoAEnviar)
-                .getOrElse { AsistenteLocalEngine.responder(textoAEnviar) }
+            val resultado = geminiService.generarRespuesta(historialParaEnviar)
 
-            val idBot = siguienteId++
-            _uiState.update { estado ->
-                estado.copy(
-                    mensajes = estado.mensajes + MensajeAsistente(
-                        id = idBot,
-                        texto = respuesta,
-                        esUsuario = false
-                    ),
-                    cargando = false
-                )
+            val textoRespuesta = resultado.getOrElse { error ->
+                Log.e("AsistenteVM", "Fallo al consultar Gemini: ${error.message}", error)
+                "No pude conectarme con el servicio de IA en este momento. Verifica tu conexión a internet o la configuración de tu clave API e inténtalo de nuevo."
             }
+
+            AsistenteHistorialStore.agregarMensaje(
+                MensajeAsistente(
+                    id = siguienteId,
+                    texto = textoRespuesta,
+                    esUsuario = false
+                )
+            )
+
+            _estadoLocal.update { it.copy(cargando = false) }
         }
     }
+
+    fun limpiarHistorialSesion() {
+        AsistenteHistorialStore.limpiar()
+    }
+
+    private data class EstadoEntradaAsistente(
+        val entrada: String = "",
+        val cargando: Boolean = false
+    )
 }

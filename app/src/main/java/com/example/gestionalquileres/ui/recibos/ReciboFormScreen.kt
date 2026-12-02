@@ -38,7 +38,7 @@ import com.example.gestionalquileres.domain.model.Contrato
 import com.example.gestionalquileres.domain.model.etiqueta
 import com.example.gestionalquileres.ui.common.CampoTexto
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class) // Necesario porque ExposedDropdownMenuBox usa APIs experimentales de Material 3.
 @Composable
 fun RegistrarReciboScreen(
     uiState: ReciboUiState,
@@ -49,23 +49,23 @@ fun RegistrarReciboScreen(
     var expanded by remember { mutableStateOf(false) }
 
     // ¡Un solo estado agrupado en lugar de 4 variables sueltas!
-    var formState by remember { mutableStateOf(ReciboFormState()) }
+    var formState by remember { mutableStateOf(ReciboFormState()) } // Agrupa contrato, agua, luz y mantenimiento en un único estado inmutable.
 
     LaunchedEffect(Unit) {
-        onCargarContratos()
+        onCargarContratos() // Dispara la carga de contratos vigentes al abrir el formulario.
     }
 
     val guardar: () -> Unit = {
-        formState.contratoSeleccionado?.let { contrato ->
-            if (!uiState.isLoading) onGuardar(contrato, formState.agua, formState.luz, formState.mantenimiento)
+        formState.contratoSeleccionado?.let { contrato -> // Solo permite guardar si existe un contrato seleccionado.
+            if (!uiState.isLoading) onGuardar(contrato, formState.agua, formState.luz, formState.mantenimiento) // Evita envíos duplicados mientras guarda.
         }
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
+            .imePadding() // Ajusta el espacio cuando aparece el teclado en pantalla.
+            .verticalScroll(rememberScrollState()) // Permite desplazar el formulario en pantallas pequeñas o con teclado abierto.
             .padding(16.dp)
     ) {
         // Dropdown para seleccionar a quién cobrar
@@ -74,7 +74,8 @@ fun RegistrarReciboScreen(
             onExpandedChange = { expanded = !expanded }
         ) {
             OutlinedTextField(
-                value = formState.contratoSeleccionado?.etiqueta() ?: "Seleccione un contrato vigente",                onValueChange = {},
+                value = formState.contratoSeleccionado?.etiqueta() ?: "Seleccione un contrato vigente",
+                onValueChange = {},
                 readOnly = true,
                 label = { Text("Contrato (Inquilino / Unidad)") },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
@@ -91,7 +92,7 @@ fun RegistrarReciboScreen(
                         DropdownMenuItem(
                             text = { Text(contrato.etiqueta()) },
                             onClick = {
-                                formState = formState.copy(contratoSeleccionado = contrato)
+                                formState = formState.copy(contratoSeleccionado = contrato) // Crea una copia del estado actual con el contrato elegido.
                                 expanded = false
                             }
                         )
@@ -104,7 +105,7 @@ fun RegistrarReciboScreen(
 
         // Campo de Renta Base (Bloqueado)
         OutlinedTextField(
-            value = (formState.contratoSeleccionado?.precioRentaAcordado ?: 0.0).comoMonto(),
+            value = (formState.contratoSeleccionado?.precioRentaAcordado ?: 0.0).comoMonto(), // Refleja automáticamente la renta acordada del contrato elegido y la formatea.
             onValueChange = {},
             label = { Text("Renta Base Acordada (Fija)") },
             readOnly = true,
@@ -117,20 +118,20 @@ fun RegistrarReciboScreen(
 
         // Campos variables utilizando el estado unificado con `.copy(...)`
         CampoTexto(
-            formState.agua, { formState = formState.copy(agua = limpiarMonto(it)) },
+            formState.agua, { formState = formState.copy(agua = limpiarMonto(it)) }, // Filtra/sanea caracteres inválidos en el monto de agua antes de actualizar el estado.
             "Agua", KeyboardType.Decimal
         )
         Spacer(modifier = Modifier.height(8.dp))
         CampoTexto(
-            formState.luz, { formState = formState.copy(luz = limpiarMonto(it)) },
+            formState.luz, { formState = formState.copy(luz = limpiarMonto(it)) }, // Sanea el monto de luz y actualiza solo ese campo en `formState`.
             "Luz", KeyboardType.Decimal
         )
         Spacer(modifier = Modifier.height(8.dp))
         CampoTexto(
-            formState.mantenimiento, { formState = formState.copy(mantenimiento = limpiarMonto(it)) },
+            formState.mantenimiento, { formState = formState.copy(mantenimiento = limpiarMonto(it)) }, // Sanea el monto de mantenimiento y actualiza `formState`.
             "mantenimiento", KeyboardType.Decimal,
-            imeAction = ImeAction.Done,
-            onDone = guardar
+            imeAction = ImeAction.Done, // Cambia la tecla del teclado a "Listo" en el último campo.
+            onDone = guardar // Permite guardar directamente desde la tecla "Listo" del teclado.
         )
         Spacer(modifier = Modifier.height(24.dp))
 
@@ -144,10 +145,10 @@ fun RegistrarReciboScreen(
             }
             Button(
                 onClick = guardar,
-                enabled = formState.contratoSeleccionado != null && !uiState.isLoading,
+                enabled = formState.contratoSeleccionado != null && !uiState.isLoading, // Bloquea Guardar sin contrato o durante una operación en curso.
                 modifier = Modifier.weight(1f)
             ) {
-                if (uiState.isLoading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                if (uiState.isLoading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) // Muestra spinner compacto dentro del botón mientras guarda.
                 else Text("Guardar")
             }
         }

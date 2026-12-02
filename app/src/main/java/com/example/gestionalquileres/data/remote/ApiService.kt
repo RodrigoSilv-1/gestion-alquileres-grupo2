@@ -1,5 +1,17 @@
 package com.example.gestionalquileres.data.remote
 
+/*
+ * De qué va este archivo:
+ * Define la interfaz de Retrofit con las peticiones HTTP (GET, POST, PATCH) hacia el backend en Supabase.
+ *
+ * Cómo se relaciona con otros archivos:
+ * - Repositorios (como ReciboRepositoryImpl): llaman a ApiService cuando hay conexión para consultar, crear o actualizar datos,
+ *   y luego sincronizan o guardan en Room (ReciboDao) o encolan cambios en SyncManager si están offline.
+ * - DTOs y Request (ReciboDto, ActualizarEstadoRequest, etc.): son los modelos que Retrofit serializa/deserializa en JSON y que
+ *   el repositorio convierte hacia/desde modelos de dominio o entidades locales.
+ * - ViewModel (ReciboViewModel): no usa ApiService directamente; interactúa con el repositorio.
+ */
+
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Headers
@@ -69,19 +81,19 @@ interface ApiService {
 
 
     // --- RECIBOS ---
-    @Headers("Prefer: return=representation")
-    @GET("recibos")
+    @Headers("Prefer: return=representation") // Pide a Supabase que devuelva el registro/lista resultante en la respuesta.
+    @GET("recibos") // Endpoint GET para consultar el historial de recibos desde el servidor.
     suspend fun obtenerRecibos(): List<ReciboDto>
 
 
-    @Headers("Prefer: return=representation")
-    @POST("recibos")
+    @Headers("Prefer: return=representation") // Solicita que el POST retorne el recibo creado para obtener su ID/número asignado.
+    @POST("recibos") // Endpoint POST para crear un nuevo recibo en la tabla "recibos".
     suspend fun generarRecibo(@Body recibo: ReciboDto): List<ReciboDto>
 
-    @PATCH("recibos")
+    @PATCH("recibos") // Actualización parcial en "recibos" (usada para cambiar el estado de pago).
     suspend fun actualizarEstadoPago(
-        @Query("id") idFiltro: String, // Pasar como: "eq.$idRecibo"
-        @Body body: ActualizarEstadoRequest
+        @Query("id") idFiltro: String, // Pasar como: "eq.$idRecibo" (filtro PostgREST por ID exacto).
+        @Body body: ActualizarEstadoRequest // Cuerpo JSON con el nuevo estado de pago.
     )
 
 
@@ -115,8 +127,8 @@ data class DarDeBajaRequest(
     val active: Boolean = false // Asegúrate de que tu columna de estado en Supabase se llame "active"
 )
 
-data class ActualizarEstadoRequest(
-    val estadoPago: String
+data class ActualizarEstadoRequest( // Payload específico para el PATCH de estado de un recibo.
+    val estadoPago: String // Nuevo valor de estado ("Pendiente", "Pagado", etc.).
 )
 
 data class ActualizarPrecioRequest(

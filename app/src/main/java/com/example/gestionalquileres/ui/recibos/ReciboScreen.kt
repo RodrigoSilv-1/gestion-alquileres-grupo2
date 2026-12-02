@@ -44,7 +44,8 @@ fun ReciboScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState() // Suscribe la pantalla al estado del ViewModel para que se redibuje cuando cambie.
-    val snackbarHostState = remember { SnackbarHostState() } // Mantiene vivo en Compose el controlador del Snackbar mientras exista la pantalla.
+    val snackbarHostState = remember { SnackbarHostState() } // definimos este controlador para que muestren mensajes o advertencias
+    //remenber redibuja cada vez la ui
     val enSubpantalla = uiState.mostrandoFormularioRegistro // Guarda si actualmente está abierta la vista para crear un recibo.
 
     LaunchedEffect(Unit) { viewModel.cargarHistorialRecibos() }
@@ -84,7 +85,9 @@ fun ReciboScreen(
             }
         }
     ) { paddingValues -> // Recibe los espacios calculados por el Scaffold (por ejemplo, debajo de la barra superior).
-        Box(Modifier.fillMaxSize().padding(paddingValues)) {
+        Box(Modifier
+            .fillMaxSize()
+            .padding(paddingValues)) {
             if (enSubpantalla) {
                 RegistrarReciboScreen( // Muestra la vista del formulario para crear un nuevo recibo.
                     uiState = uiState,
@@ -111,7 +114,9 @@ private fun ListadoRecibos(
     val context = LocalContext.current
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(start = 16.dp, top = 16.dp, end = 16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(start = 16.dp, top = 16.dp, end = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         FiltrosRecibos(
