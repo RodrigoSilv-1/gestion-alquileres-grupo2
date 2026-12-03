@@ -61,6 +61,7 @@ android {
 
 
 dependencies {
+    implementation(libs.androidx.benchmark.traceprocessor)
     implementation(libs.core.ktx)
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 

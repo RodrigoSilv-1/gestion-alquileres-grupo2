@@ -22,11 +22,11 @@ class InquilinoRepositoryImpl @Inject constructor(
 
     override suspend fun registrar(inquilino: Inquilino): AppResult<Inquilino> {
         return safeApiCall {
-            val idGenerado = inquilino.idInquilino.ifBlank { UUID.randomUUID().toString() }
+            val idTemporal = inquilino.idInquilino.ifBlank { UUID.randomUUID().toString() }
 
             if (networkMonitor.isCurrentlyOnline()) {
                 val dtoAEnviar = InquilinoDto(
-                    idInquilino = idGenerado,
+                    idInquilino = null, // Deja que Supabase genere el int8
                     nombre = inquilino.nombre,
                     dni = inquilino.dni,
                     telefono = inquilino.telefono,
@@ -37,21 +37,22 @@ class InquilinoRepositoryImpl @Inject constructor(
                     sueldo = inquilino.sueldo
                 )
 
-                val dtoCreado = apiService.registrarInquilino(dtoAEnviar).firstOrNull() ?: dtoAEnviar
-                val dominioCreado = dtoCreado.toDomain(idFallback = idGenerado)
+                val dtoCreado = apiService.registrarInquilino(dtoAEnviar).firstOrNull()
+                    ?: throw IllegalStateException("Supabase no devolvió el inquilino creado.")
+                val dominioCreado = dtoCreado.toDomain()
                 inquilinoDao.upsert(dominioCreado.toEntity(syncStatus = "SYNCED"))
-                if (dominioCreado.idInquilino != idGenerado) {
-                    runCatching { inquilinoDao.eliminarPorId(idGenerado) }
+                if (inquilino.idInquilino.isNotBlank() && dominioCreado.idInquilino != inquilino.idInquilino) {
+                    runCatching { inquilinoDao.eliminarPorId(inquilino.idInquilino) }
                 }
                 dominioCreado
             } else {
-                val dominioOffline = inquilino.copy(idInquilino = idGenerado, active = true)
+                val dominioOffline = inquilino.copy(idInquilino = idTemporal, active = true)
                 val entityOffline = dominioOffline.toEntity(syncStatus = "PENDING_CREATE")
                 inquilinoDao.upsert(entityOffline)
                 syncManager.encolarOperacion(
                     entityType = "INQUILINO",
                     operationType = "CREATE",
-                    entityId = idGenerado,
+                    entityId = idTemporal,
                     payload = entityOffline
                 )
                 dominioOffline
